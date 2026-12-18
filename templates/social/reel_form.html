@@ -1,16 +1,28 @@
 {% extends "portal/page.html" %}
 {% load static %}
-{% block title %}AI Reel studio{% endblock %}
+{% block title %}{% if uploading %}Upload a Reel{% else %}AI Reel studio{% endif %}{% endblock %}
 {% block content %}
 {% include "social/_navigation.html" %}
 <link rel="stylesheet" href="{% static 'social/reels.css' %}">
 <script src="{% static 'social/reels.js' %}" defer></script>
 <div class="reel-studio">
-  <header><p class="text-sm font-black text-deepTeal">FACEBOOK + INSTAGRAM</p><h1 class="text-4xl font-black">Turn an idea into a moving story</h1><p>Create a {{ video_seconds }}-second vertical Reel with a visual hook, real movement, and a memorable ending.</p></header>
+  <header><p class="text-sm font-black text-deepTeal">FACEBOOK + INSTAGRAM</p>{% if uploading %}
+    <h1 class="text-4xl font-black">Upload a Reel</h1>
+    <p>Choose your finished video and add a caption for each selected account. Saving creates a private draft.</p>
+    {% if not post.pk %}<a class="underline" href="{% url 'social:reel_new' %}">Create an AI Reel instead</a>{% endif %}
+    {% else %}<h1 class="text-4xl font-black">Turn an idea into a moving story</h1><p>Create a {{ video_seconds }}-second vertical Reel with a visual hook, real movement, and a memorable ending.</p>{% if not post.pk %}<a class="reel-button" href="?upload=1">Upload a Reel</a>{% endif %}
+    {% endif %}
+  </header>
   <div class="reel-layout">
-    <form method="post" class="reel-panel" id="reel-editor">
+    <form method="post" {% if uploading %}enctype="multipart/form-data"{% endif %} class="reel-panel" id="reel-editor">
       {% csrf_token %}<input type="hidden" name="revision" value="{{ post.updated_at|date:'c' }}">
       <fieldset {% if busy or post.status != 'draft' %}disabled{% endif %}>
+        {% if uploading %}
+        <legend class="text-xl font-black">1. Video & captions</legend>
+        <label for="video">{% if post.video_data %}Replace video (optional){% else %}Choose video{% endif %}</label>
+        <input type="file" id="video" name="video" accept=".mp4,.mov,video/mp4,video/quicktime" class="w-full" aria-describedby="video-help" {% if not post.video_data %}required{% endif %}>
+        <p id="video-help" class="reel-hint">MP4 or MOV up to 64 MB · H.264 video · AAC audio or silent · at least 3 seconds. Vertical 9:16 works best.</p>
+        {% else %}
         <legend class="text-xl font-black">1. Shape your story</legend>
         <label for="brief">What should this Reel say?</label>
         <textarea id="brief" name="brief" rows="4" minlength="12" maxlength="5000" required placeholder="A child is tired of reading on a tablet and wants someone to read with them.">{{ post.brief }}</textarea>
@@ -18,22 +30,33 @@
         <p class="reel-hint">AI drafts the shots and both captions. You can change every word before generating.</p>
         <label for="reel_prompt">Storyboard · hook → action → payoff</label>
         <textarea id="reel_prompt" name="reel_prompt" rows="10" maxlength="6000" placeholder="0–3s: A close-up reveals a child turning away from a tablet…">{{ post.reel_prompt }}</textarea>
+        {% endif %}
         <label for="facebook_caption">Facebook caption</label><textarea id="facebook_caption" name="facebook_caption" rows="4" maxlength="5000">{{ post.facebook_caption }}</textarea>
         <label for="instagram_caption">Instagram caption</label><textarea id="instagram_caption" name="instagram_caption" rows="4" maxlength="2200">{{ post.instagram_caption }}</textarea>
         <div class="reel-networks"><label><input type="checkbox" name="post_to_facebook" {% if post.post_to_facebook %}checked{% endif %}> Facebook Reel</label><label><input type="checkbox" name="post_to_instagram" {% if post.post_to_instagram %}checked{% endif %}> Instagram Reel</label></div>
+        {% if uploading %}
+        <button name="action" value="upload">Save Reel draft</button>
+        <p role="status" data-upload-status></p>
+        {% else %}
         <button name="action" value="save">Save storyboard & captions</button>
         {% if post.video_data %}<p class="reel-hint">Changing the storyboard removes the current video so you can generate a replacement.</p>{% endif %}
+        {% endif %}
       </fieldset>
     </form>
     <section class="reel-panel" aria-labelledby="reel-preview-heading">
-      <h2 id="reel-preview-heading" class="text-xl font-black">2. Bring it to life</h2>
-      {% if not video_ready %}<p class="reel-hint" role="status">{{ video_setup_message }}</p><a href="{% url 'social:settings' %}#video-generation">Video connection settings</a>{% endif %}
+      <h2 id="reel-preview-heading" class="text-xl font-black">2. {% if uploading %}Preview your Reel{% else %}Bring it to life{% endif %}</h2>
+      {% if not uploading and not video_ready %}<p class="reel-hint" role="status">{{ video_setup_message }}</p><a href="{% url 'social:settings' %}#video-generation">Video connection settings</a>{% endif %}
+      {% if uploading %}<video class="reel-video" id="local-preview" controls playsinline hidden style="display:none"></video>{% endif %}
+      <div id="saved-preview">
       {% if post.video_data %}
         <video class="reel-video" controls playsinline preload="metadata" src="{% url 'social:video' post.pk %}"><a href="{% url 'social:video' post.pk %}">Open your Reel</a></video>
         <a href="{% url 'social:video' post.pk %}" download>Download MP4</a>
         <p>Preview with sound, then schedule the Reel for your selected accounts.</p>
         {% if post.status == 'draft' %}<a class="reel-button" href="{% url 'social:schedule' post.pk %}?via=edit">Review & schedule</a>{% endif %}
+      {% elif uploading %}<div class="reel-placeholder"><strong>Choose a video to preview</strong><span>Save your draft before scheduling</span></div>
       {% else %}<div class="reel-placeholder"><strong>Your story, in motion</strong><span>9:16 · {{ video_seconds }} seconds · AI-generated video</span></div>{% endif %}
+      </div>
+      {% if not uploading %}
       {% if post.pk and post.status == 'draft' %}
         <form data-reel-generation action="{% url 'social:reel_generate' post.pk %}" data-busy="{{ busy|yesno:'true,false' }}" data-poll="{% if post.reel_job.status == 'queued' or post.reel_job.status == 'in_progress' or post.reel_job.status == 'downloading' %}true{% else %}false{% endif %}" method="post">
           {% csrf_token %}
@@ -43,6 +66,7 @@
           <a data-reel-reload hidden href="{% url 'social:reel_edit' post.pk %}">Reload saved draft</a>
         </form>
       {% else %}{% if not post.pk %}<p class="reel-hint">Save a storyboard first to unlock video generation.</p>{% endif %}{% endif %}
+      {% endif %}
       {% if post.status == 'scheduled' %}<p>This Reel is scheduled.</p><a href="{% url 'social:cancel' post.pk %}">Cancel schedule to edit</a>{% endif %}
       {% if post.status == 'attention' %}<p>{{ post.last_error }}</p><form method="post" action="{% url 'social:retry' post.pk %}">{% csrf_token %}<button type="submit">Retry / check publication</button></form>{% endif %}
     </section>

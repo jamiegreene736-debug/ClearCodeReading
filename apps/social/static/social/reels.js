@@ -48,3 +48,41 @@
     }, 20000);
   }
 })();
+
+(() => {
+  const input = document.getElementById('video');
+  if (!input) return;
+  const form = input.form;
+  const status = form.querySelector('[data-upload-status]');
+  const preview = document.getElementById('local-preview');
+  const saved = document.getElementById('saved-preview');
+  let url;
+  form.addEventListener('input', () => {
+    const schedule = saved.querySelector('.reel-button');
+    if (schedule) schedule.remove();
+    status.textContent = 'Save your changes before scheduling.';
+  });
+  input.addEventListener('change', () => {
+    if (url) URL.revokeObjectURL(url);
+    const file = input.files[0];
+    input.setCustomValidity(file && file.size > 64 * 1024 * 1024 ? 'Choose a video up to 64 MB.' : '');
+    saved.querySelector('video')?.pause();
+    saved.hidden = Boolean(file);
+    preview.hidden = !file;
+    preview.style.display = file ? 'block' : 'none';
+    if (file) {
+      url = URL.createObjectURL(file);
+      preview.src = url;
+      input.reportValidity();
+    } else {
+      preview.removeAttribute('src');
+      preview.load();
+    }
+  });
+  form.addEventListener('submit', event => {
+    if (form.getAttribute('aria-busy') === 'true') return event.preventDefault();
+    form.setAttribute('aria-busy', 'true');
+    status.textContent = 'Saving your Reel… Keep this page open.';
+  });
+  window.addEventListener('pageshow', () => form.removeAttribute('aria-busy'));
+})();

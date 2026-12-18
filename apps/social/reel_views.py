@@ -18,6 +18,7 @@ from apps.social.ai import ai_configured
 from apps.social.exceptions import SocialError
 from apps.social.models import SocialPost
 from apps.social.navigation import navigation
+from apps.social.reel_upload import read_reel
 from apps.social.reels import (
     clean_prompt,
     editable,
@@ -37,6 +38,13 @@ def editor(request: SocialRequest, pk: int | None = None) -> HttpResponse:
     )
     if post.status in {SocialPost.Status.POSTED, SocialPost.Status.PUBLISHING}:
         return redirect("social:post_details", pk=post.pk)
+    uploading = (
+        post.reel_job.get("source") == "upload"
+        if pk
+        else (
+            request.GET.get("upload") == "1" or request.POST.get("action") == "upload"
+        )
+    )
     if request.method == "POST":
         try:
             with transaction.atomic():
@@ -49,37 +57,58 @@ def editor(request: SocialRequest, pk: int | None = None) -> HttpResponse:
                         raise SocialError("This draft changed. Reload before saving.")
                 editable(post)
                 brief = request.POST.get("brief", "").strip()
-                if not 12 <= len(brief) <= 5000:
+                if not uploading and not 12 <= len(brief) <= 5000:
                     raise SocialError("Describe your Reel in 12–5,000 characters.")
-                post.brief = brief
+                post.brief = "Uploaded Reel" if uploading else brief
                 post.post_to_facebook = request.POST.get("post_to_facebook") == "on"
                 post.post_to_instagram = request.POST.get("post_to_instagram") == "on"
                 action = request.POST.get("action", "save")
-                if action == "plan":
+                if uploading and (not post.selected_networks() or action != "upload"):
+                    raise SocialError(
+                        "Select Facebook, Instagram, or both for your Reel."
+                    )
+                if not uploading and action == "plan":
                     plan = plan_reel(
                         subject=brief, audience=post.audience, tone=post.tone
                     )
                     prompt = plan["storyboard"]
                     facebook, instagram = plan["facebook"], plan["instagram"]
                 else:
-                    prompt = clean_prompt(request.POST.get("reel_prompt", ""))
+                    prompt = (
+                        ""
+                        if uploading
+                        else clean_prompt(request.POST.get("reel_prompt", ""))
+                    )
                     facebook = request.POST.get("facebook_caption", "").strip()
                     instagram = request.POST.get("instagram_caption", "").strip()
                 if len(facebook) > 5000 or len(instagram) > 2200:
                     raise SocialError(
                         "Shorten the captions: Facebook allows 5,000 characters; Instagram 2,200."
                     )
-                if prompt != post.reel_prompt:
+                post.facebook_caption, post.instagram_caption = facebook, instagram
+                if uploading:
+                    if post.reel_publications:
+                        raise SocialError(
+                            "This Reel already has a publication in progress."
+                        )
+                    upload = request.FILES.get("video")
+                    if upload:
+                        post.video_data = read_reel(upload)
+                    elif not post.video_data:
+                        raise SocialError("Choose a finished video to upload.")
+                    post.reel_job = {"status": "completed", "source": "upload"}
+                elif prompt != post.reel_prompt:
                     post.reel_job = {}
                     post.video_data = None
                 post.reel_prompt = prompt
-                post.facebook_caption, post.instagram_caption = facebook, instagram
                 if not pk:
                     post.created_by = request.user
                 post.save()
             messages.success(
                 request,
-                "Storyboard and captions saved. Review them before generating your video.",
+                "Reel saved. Preview your video before scheduling."
+                if uploading
+                else "Storyboard and captions saved. Review them before generating your video.",
             )
             return redirect("social:reel_edit", pk=post.pk)
         except (SocialError, ValueError) as exc:
@@ -94,6 +123,7 @@ def editor(request: SocialRequest, pk: int | None = None) -> HttpResponse:
         "social/reel_form.html",
         {
             "post": post,
+            "uploading": uploading,
             "nav": navigation(request, post),
             "ai_ready": ai_configured(),
             "video_ready": configured(),
