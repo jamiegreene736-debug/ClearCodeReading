@@ -1,0 +1,49 @@
+{% extends "base_marketing.html" %}
+{% block title %}Holiday Reading Bingo | Free Printable | ClearCode Reading{% endblock %}
+{% block meta_description %}Print a free Holiday Reading Bingo board with 16 ways to read together, from building a blanket fort to reading a recipe. Get four in a row and celebrate!{% endblock %}
+{% block og_title %}Holiday Reading Bingo | Free Printable{% endblock %}
+{% block og_description %}Read by flashlight, share a favorite story or cook from a recipe. Try 16 reading activities with your family and celebrate four in a row!{% endblock %}
+{% block extra_head %}
+  <meta property="og:image" content="https://www.clearcodereading.com/assets/holiday-bingo/share.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="ClearCode Reading’s free Holiday Reading Bingo board with 16 family activities.">
+  <meta name="twitter:card" content="summary_large_image">
+  <style>
+    .bingo-board { width: min(100%, 25rem); box-shadow: .6rem .6rem 0 #1A7A7A; }
+    .bingo-title { font-size: clamp(2.4rem, 5.3vw, 4.6rem); line-height: 1.06; }
+    @media print {
+      @page { size: letter portrait; margin: 0; }
+      body > :not(main), .bingo-copy { display: none !important; }
+      #main-content section, #main-content .bingo-layout {
+        display: block; margin: 0; padding: 0; background: white; max-width: none;
+      }
+      .bingo-board { width: 100%; max-width: none; box-shadow: none; }
+      .bingo-board img { width: 100%; max-height: 99.8vh; object-fit: contain; }
+    }
+  </style>
+{% endblock %}
+{% block content %}
+{% with pdf="/assets/holiday-bingo/holiday-reading-bingo.pdf" %}
+<section class="bg-ink px-6 py-10 text-linen sm:py-16 lg:px-8" aria-labelledby="bingo-heading">
+  <div class="bingo-layout mx-auto grid max-w-6xl items-center gap-10 md:grid-cols-2">
+    <div class="bingo-copy">
+      <p class="text-sm font-extrabold uppercase tracking-[.18em] text-seafoam">Free printable</p>
+      <h1 id="bingo-heading" class="bingo-title mt-4 font-extrabold">Holiday<br>Reading Bingo</h1>
+      <p class="mt-5 max-w-md text-lg leading-7">Grab a flashlight, build a blanket fort or read a recipe together. Pick any of the 16 activities and color in a square each time you read. Four in a row? Celebrate!</p>
+      <div class="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2">
+        <a class="focus-ring inline-flex items-center gap-2 rounded-full bg-gold px-6 py-3 font-extrabold text-ink hover:bg-[#ffb23d]" href="{{ pdf }}" download>
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>
+          Download PDF
+        </a>
+        <a class="focus-ring inline-flex items-center py-3 font-bold underline underline-offset-4 hover:text-gold" href="{{ pdf }}">Open PDF</a>
+      </div>
+      <p class="mt-3 text-sm text-seafoam">One page · US Letter (8.5 × 11 in)</p>
+    </div>
+    <a href="{{ pdf }}" class="bingo-board focus-ring mx-auto block" aria-label="Open the Holiday Reading Bingo board as a PDF">
+      <img src="/assets/holiday-bingo/board.png" width="1462" height="1892" alt="Holiday Reading Bingo with four rows of four activities and space for the reader’s name and grade.">
+    </a>
+  </div>
+</section>
+{% endwith %}
+{% endblock %}

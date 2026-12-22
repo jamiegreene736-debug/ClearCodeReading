@@ -123,6 +123,15 @@ urlpatterns = [
         name="marketing_gift_guide",
     ),
     path("gift-guide/", RedirectView.as_view(pattern_name="marketing_gift_guide", permanent=True)),
+    path(
+        "holiday-bingo",
+        TemplateView.as_view(
+            template_name="holiday-bingo.html",
+            extra_context={"public_canonical_url": "https://www.clearcodereading.com/holiday-bingo"},
+        ),
+        name="marketing_holiday_bingo",
+    ),
+    path("holiday-bingo/", RedirectView.as_view(pattern_name="marketing_holiday_bingo", permanent=True, query_string=True)),
     re_path(r"^consult/?$", RedirectView.as_view(url="/contact/#consultation-form"), name="consult_short_link"),
     path("resources/", FamilyResourcesView.as_view(template_name="resources.html"), name="marketing_resources"),
     path("resources/", include("apps.resources.urls")),
